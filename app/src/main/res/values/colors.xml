@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#00E5FF</color>
+    <color name="colorPrimaryVariant">#00B0FF</color>
+    <color name="colorOnPrimary">#0D1117</color>
+    
+    <color name="colorBackground">#0D1117</color>
+    <color name="colorSurface">#161B22</color>
+    <color name="colorOnBackground">#FFFFFF</color>
+    <color name="colorOnSurface">#FFFFFF</color>
+    
+    <color name="colorTextSecondary">#8B949E</color>
+    <color name="colorError">#F85149</color>
+    <color name="colorSuccess">#2EA043</color>
+</resources>
