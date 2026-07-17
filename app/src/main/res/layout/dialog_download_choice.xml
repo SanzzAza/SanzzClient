@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:background="@color/colorSurface">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Pilih Tipe Client"
+        android:textColor="@color/colorOnBackground"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="16dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="File instalasi GTA SA:MP tidak ditemukan di perangkat Anda. Pilih versi yang ingin diunduh:"
+        android:textColor="@color/colorTextSecondary"
+        android:layout_marginBottom="24dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnLiteVersion"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="LITE VERSION (~900 MB)"
+        android:layout_marginBottom="12dp"
+        app:cornerRadius="8dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnFullVersion"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="FULL VERSION (~2.5 GB)"
+        android:textColor="@color/colorOnBackground"
+        app:cornerRadius="8dp" />
+
+</LinearLayout>

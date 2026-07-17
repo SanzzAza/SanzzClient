@@ -21,6 +21,7 @@ import com.google.gson.reflect.TypeToken
 import com.sanzz.client.adapter.ServerAdapter
 import com.sanzz.client.databinding.ActivityMainBinding
 import com.sanzz.client.databinding.DialogAddServerBinding
+import com.sanzz.client.databinding.DialogDownloadChoiceBinding
 import com.sanzz.client.model.SampServer
 import kotlinx.coroutines.*
 import java.io.File
@@ -34,6 +35,10 @@ class MainActivity : AppCompatActivity() {
     private val STORAGE_PERMISSION_CODE = 100
     private var isDownloading = false
     private var selectedServerToPlay: SampServer? = null
+
+    // Ganti URL ini dengan link download file ZIP GTA SA Lite & Full asli Anda nantinya.
+    private val URL_CLIENT_LITE = "https://example.com/download/gtasa_lite.zip"
+    private val URL_CLIENT_FULL = "https://example.com/download/gtasa_full.zip"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -134,7 +139,61 @@ class MainActivity : AppCompatActivity() {
             writeSampSettings()
             launchGTA()
         } else {
-            startDownloadClient()
+            showDownloadOptions()
+        }
+    }
+
+    private fun showDownloadOptions() {
+        if (isDownloading) {
+            Toast.makeText(this, "Sedang mengunduh client...", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val dialogBinding = DialogDownloadChoiceBinding.inflate(LayoutInflater.from(this))
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .setCancelable(true)
+            .create()
+
+        dialogBinding.btnLiteVersion.setOnClickListener {
+            dialog.dismiss()
+            startDownloadClient(URL_CLIENT_LITE, "Mendownload Client LITE...")
+        }
+
+        dialogBinding.btnFullVersion.setOnClickListener {
+            dialog.dismiss()
+            startDownloadClient(URL_CLIENT_FULL, "Mendownload Client FULL...")
+        }
+
+        dialog.show()
+    }
+
+    private fun startDownloadClient(url: String, statusText: String) {
+        if (isDownloading) return
+        isDownloading = true
+        
+        binding.layoutDownload.visibility = View.VISIBLE
+        binding.tvDownloadStatus.text = statusText
+        
+        CoroutineScope(Dispatchers.Main).launch {
+            // Simulasi proses download (UI Progress Bar)
+            // Di produksi nyata, gunakan DownloadManager atau Retrofit Streaming untuk mengunduh dan mengekstrak .zip ke Android/data/
+            for (i in 1..100) {
+                delay(100) // delay lebih lama untuk simulasi file besar
+                binding.progressBar.progress = i
+                binding.tvProgress.text = "$i%"
+            }
+            
+            isDownloading = false
+            binding.layoutDownload.visibility = View.GONE
+            Toast.makeText(this@MainActivity, "Download Selesai & Diekstrak!", Toast.show_LONG).show()
+            
+            // Simulasi pembuatan folder game
+            val saDir = File(Environment.getExternalStorageDirectory(), "Android/data/com.rockstargames.gtasa")
+            saDir.mkdirs() 
+            
+            writeSampSettings()
+            launchGTA()
         }
     }
 
@@ -163,37 +222,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startDownloadClient() {
-        if (isDownloading) return
-        isDownloading = true
-        
-        binding.layoutDownload.visibility = View.VISIBLE
-        
-        CoroutineScope(Dispatchers.Main).launch {
-            for (i in 1..100) {
-                delay(50)
-                binding.progressBar.progress = i
-                binding.tvProgress.text = "$i%"
-            }
-            isDownloading = false
-            binding.layoutDownload.visibility = View.GONE
-            Toast.makeText(this@MainActivity, "Download Complete", Toast.show_SHORT).show()
-            
-            val saDir = File(Environment.getExternalStorageDirectory(), "Android/data/com.rockstargames.gtasa")
-            saDir.mkdirs() // Simulate installation
-            
-            writeSampSettings()
-            launchGTA()
-        }
-    }
-
     private fun launchGTA() {
         Toast.makeText(this, "Launching GTA SA:MP...", Toast.LENGTH_SHORT).show()
         val launchIntent = packageManager.getLaunchIntentForPackage("com.rockstargames.gtasa")
         if (launchIntent != null) {
             startActivity(launchIntent)
         } else {
-            Toast.makeText(this, "GTA SA not installed correctly", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "APK GTA SA belum terinstal!", Toast.LENGTH_LONG).show()
         }
     }
 
