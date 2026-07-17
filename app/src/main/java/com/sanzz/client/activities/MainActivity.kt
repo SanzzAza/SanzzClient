@@ -1,71 +1,86 @@
 package com.sanzz.client.activities
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.ViewModelProvider
-import com.sanzz.client.R
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import com.sanzz.client.adapter.ServerAdapter
 import com.sanzz.client.databinding.ActivityMainBinding
-import com.sanzz.client.network.RetrofitClient
-import com.sanzz.client.repository.MainRepository
-import com.sanzz.client.viewmodel.MainViewModel
-import com.sanzz.client.viewmodel.MainViewModelFactory
+import com.sanzz.client.databinding.DialogAddServerBinding
+import com.sanzz.client.model.SampServer
 import kotlinx.coroutines.*
 import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private lateinit var viewModel: MainViewModel
-    
+    private lateinit var serverAdapter: ServerAdapter
+    private val serverList = mutableListOf<SampServer>()
+
     private val STORAGE_PERMISSION_CODE = 100
     private var isDownloading = false
+    private var selectedServerToPlay: SampServer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val repository = MainRepository(RetrofitClient.apiService)
-        viewModel = ViewModelProvider(this, MainViewModelFactory(repository))[MainViewModel::class.java]
-
-        setupObservers()
+        loadServers()
+        setupUI()
         setupListeners()
-        
-        viewModel.fetchServerInfo()
-        viewModel.checkUpdate()
     }
 
-    private fun setupObservers() {
-        viewModel.serverInfo.observe(this) { info ->
-            binding.tvServerStatus.text = getString(R.string.server_status, info.status)
-            binding.tvServerStatus.setTextColor(
-                ContextCompat.getColor(this, if (info.status == "ONLINE") R.color.colorSuccess else R.color.colorError)
-            )
-            binding.tvPlayers.text = getString(R.string.players_online, info.playersOnline, info.maxPlayers)
-            binding.tvPing.text = getString(R.string.ping, info.ping)
-        }
+    private fun setupUI() {
+        val prefs = getSharedPreferences("SanzzPrefs", Context.MODE_PRIVATE)
+        val savedName = prefs.getString("nickname", "Player_Sanzz")
+        binding.etNickname.setText(savedName)
 
-        viewModel.clientVersion.observe(this) { version ->
-            binding.tvClientVersion.text = "Client Version: ${version.version}"
-            // Mocking current version as 1.0.0
-            if (version.version != "1.0.0") {
-                binding.btnUpdate.visibility = View.VISIBLE
-            }
+        serverAdapter = ServerAdapter(serverList) { server ->
+            selectedServerToPlay = server
+            checkAndPlay()
         }
+        binding.rvServers.layoutManager = LinearLayoutManager(this)
+        binding.rvServers.adapter = serverAdapter
+    }
 
-        viewModel.error.observe(this) { errorMsg ->
-            Toast.makeText(this, errorMsg, Toast.LENGTH_SHORT).show()
+    private fun loadServers() {
+        val prefs = getSharedPreferences("SanzzPrefs", Context.MODE_PRIVATE)
+        val json = prefs.getString("servers", null)
+        if (json != null) {
+            val type = object : TypeToken<List<SampServer>>() {}.type
+            val savedList: List<SampServer> = Gson().fromJson(json, type)
+            serverList.clear()
+            serverList.addAll(savedList)
+        } else {
+            // Default Server
+            serverList.add(SampServer("Sanzz Roleplay", "127.0.0.1", 7777))
         }
+    }
+
+    private fun saveServers() {
+        val prefs = getSharedPreferences("SanzzPrefs", Context.MODE_PRIVATE)
+        prefs.edit().putString("servers", Gson().toJson(serverList)).apply()
+    }
+
+    private fun saveNickname() {
+        val nickname = binding.etNickname.text.toString().trim()
+        val prefs = getSharedPreferences("SanzzPrefs", Context.MODE_PRIVATE)
+        prefs.edit().putString("nickname", nickname).apply()
     }
 
     private fun setupListeners() {
@@ -73,13 +88,32 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        binding.btnPlay.setOnClickListener {
-            checkAndPlay()
+        binding.fabAddServer.setOnClickListener {
+            showAddServerDialog()
         }
+    }
 
-        binding.btnUpdate.setOnClickListener {
-            Toast.makeText(this, "Updating...", Toast.LENGTH_SHORT).show()
-        }
+    private fun showAddServerDialog() {
+        val dialogBinding = DialogAddServerBinding.inflate(LayoutInflater.from(this))
+        
+        MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .setPositiveButton("Add") { _, _ ->
+                val name = dialogBinding.etServerName.text.toString().trim()
+                val ip = dialogBinding.etServerIp.text.toString().trim()
+                val portStr = dialogBinding.etServerPort.text.toString().trim()
+                val port = if (portStr.isNotEmpty()) portStr.toInt() else 7777
+
+                if (name.isNotEmpty() && ip.isNotEmpty()) {
+                    serverList.add(SampServer(name, ip, port))
+                    saveServers()
+                    serverAdapter.updateData(serverList)
+                } else {
+                    Toast.makeText(this, "Name and IP cannot be empty", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun checkAndPlay() {
@@ -88,11 +122,44 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        val nickname = binding.etNickname.text.toString().trim()
+        if (nickname.isEmpty() || !nickname.contains("_")) {
+            Toast.makeText(this, "Nickname must be Firstname_Lastname format!", Toast.LENGTH_LONG).show()
+            return
+        }
+        saveNickname()
+
         val saDir = File(Environment.getExternalStorageDirectory(), "Android/data/com.rockstargames.gtasa")
         if (saDir.exists()) {
+            writeSampSettings()
             launchGTA()
         } else {
             startDownloadClient()
+        }
+    }
+
+    private fun writeSampSettings() {
+        val server = selectedServerToPlay ?: return
+        val nickname = binding.etNickname.text.toString().trim()
+        
+        try {
+            val sampDir = File(Environment.getExternalStorageDirectory(), "Android/data/com.rockstargames.gtasa/files/SAMP")
+            if (!sampDir.exists()) {
+                sampDir.mkdirs()
+            }
+            val settingsFile = File(sampDir, "settings.ini")
+            
+            val content = """
+                # SA-MP Android Settings
+                host = ${server.ip}
+                port = ${server.port}
+                name = $nickname
+            """.trimIndent()
+            
+            settingsFile.writeText(content)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            Toast.makeText(this, "Failed to write settings.ini", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -101,19 +168,21 @@ class MainActivity : AppCompatActivity() {
         isDownloading = true
         
         binding.layoutDownload.visibility = View.VISIBLE
-        binding.btnPlay.isEnabled = false
         
-        // Mocking download progress
         CoroutineScope(Dispatchers.Main).launch {
             for (i in 1..100) {
-                delay(50) // Simulate download time
+                delay(50)
                 binding.progressBar.progress = i
                 binding.tvProgress.text = "$i%"
             }
             isDownloading = false
             binding.layoutDownload.visibility = View.GONE
-            binding.btnPlay.isEnabled = true
-            Toast.makeText(this@MainActivity, "Download Complete", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@MainActivity, "Download Complete", Toast.show_SHORT).show()
+            
+            val saDir = File(Environment.getExternalStorageDirectory(), "Android/data/com.rockstargames.gtasa")
+            saDir.mkdirs() // Simulate installation
+            
+            writeSampSettings()
             launchGTA()
         }
     }
